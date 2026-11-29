@@ -26,7 +26,6 @@ import { reportErrors } from './lib/quotes-report.mjs';
 import { keyHostErrors } from './lib/key-hosts.mjs';
 import { summaryErrors } from './lib/provider-summaries.mjs';
 import { publicHttpsUrlError } from './lib/public-fetch.mjs';
-import { notesSourceHostWarnings } from './lib/notes-source-hosts.mjs';
 import { fieldCheckErrors, unsourcedFlagErrors, unsourcedAllowlistErrors } from './lib/field-checks.mjs';
 import { publishedSpeedErrors } from './lib/published-speed.mjs';
 import { notFreeErrors } from './lib/not-free-data.mjs';
