@@ -448,8 +448,7 @@ if (!FIXTURE_MODE) {
 // non-blocking: it never enters `errors` or changes the validator exit status.
 function notesSourceHostWarnings(providers) {
   const warnings = [];
-  const urlPattern = /https?:\/\/[^\s)\]}> ,"']+/gi;
-  const sourceUrlFields = ['docs_url', 'models_url'];
+  const urlPattern = /https?:\/\/[^\s)\]}>,"']+/gi;
   const addSource = (set, value) => {
     if (typeof value !== 'string') return;
     try {
@@ -467,7 +466,7 @@ function notesSourceHostWarnings(providers) {
   for (const provider of providers ?? []) {
     if (typeof provider.notes !== 'string' || !provider.notes) continue;
     const sourceHosts = new Set();
-    for (const field of sourceUrlFields) addSource(sourceHosts, provider[field]);
+    for (const field of ['docs_url', 'models_url']) addSource(sourceHosts, provider[field]);
     addSource(sourceHosts, provider.data_policy?.source);
     addSource(sourceHosts, provider.free_limits?.source);
     for (const check of Object.values(provider.field_checks ?? {})) {
@@ -481,7 +480,7 @@ function notesSourceHostWarnings(providers) {
         const url = new URL(rawUrl);
         if (!['http:', 'https:'].includes(url.protocol)) continue;
         const host = url.hostname.toLowerCase();
-        const normalized = url.toString().replace(/[.,;:!?]+$/, '');
+        const normalized = url.toString();
         if (!hostIsCovered(host, sourceHosts) && !uniqueUrls.has(normalized)) {
           uniqueUrls.add(normalized);
           warnings.push({ slug: provider.slug || provider.name || '(unknown)', url: normalized, host, sourceHosts: [...sourceHosts].sort() });
@@ -495,7 +494,6 @@ function notesSourceHostWarnings(providers) {
 }
 
 const notesWarnings = notesSourceHostWarnings(data.providers ?? []);
-
 
 if (notesWarnings.length) {
   const providerCount = new Set(notesWarnings.map((warning) => warning.slug)).size;
@@ -511,7 +509,5 @@ if (errors.length) {
   for (const e of errors) console.error('  - ' + e);
   process.exit(1);
 }
-
-
 
 console.log(`✓ valid — ${data.providers.length} providers (dataset v${data.version}) + ${programCount} credit programs.`);
