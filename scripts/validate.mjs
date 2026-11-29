@@ -496,6 +496,7 @@ function notesSourceHostWarnings(providers) {
 
 const notesWarnings = notesSourceHostWarnings(data.providers ?? []);
 
+
 if (notesWarnings.length) {
   const providerCount = new Set(notesWarnings.map((warning) => warning.slug)).size;
   console.warn(`⚠ notes source-host warnings (${providerCount} provider${providerCount === 1 ? '' : 's'}):`);
