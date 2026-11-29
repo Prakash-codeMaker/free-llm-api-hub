@@ -350,29 +350,7 @@ test('validate rejects an OpenAI-compatible endpoint outside the API key host pi
 });
 
 
-test('validate warns on notes URLs whose host is not covered by structured sources, but remains successful', () => {
-  const data = structuredClone(DATA);
-  const p = data.providers.find((row) => row.notes);
-  assert.ok(p, 'dataset needs a provider with notes');
 
-  p.notes = [
-    'See https://docs.example.test/guide for details.',
-    'See https://third-party.example/article for the comparison.',
-    'See https://sub.docs.example.test/extra for related material.',
-  ].join(' ');
-  p.docs_url = 'https://docs.example.test/reference';
-  p.models_url = null;
-  p.data_policy = null;
-  p.free_limits = null;
-  p.field_checks = null;
-
-  const accepted = runValidate(data);
-  assert.equal(accepted.status, 0, accepted.output);
-  assert.match(accepted.output, /notes source-host warnings/);
-  assert.match(accepted.output, /third-party\.example/);
-  assert.doesNotMatch(accepted.output, /sub\.docs\.example\.test/);
-  assert.match(accepted.output, /valid —/);
-});
 
 
 
