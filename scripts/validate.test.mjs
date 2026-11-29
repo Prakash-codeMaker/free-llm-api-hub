@@ -376,6 +376,130 @@ test('validate warns on notes URLs whose host is not covered by structured sourc
 
 
 
+
+import { notesSourceHostWarnings } from './lib/notes-source-hosts.mjs';
+
+
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+test('playground_url rejects invalid present values', () => {
+  for (const value of ['http://example.com/playground', 'ftp://example.com/playground', 'javascript:alert(1)', '/playground', '', 'not a URI', null, 7, {}]) {
+    const data = structuredClone(DATA);
+    const p = provider(data);
+    p.playground_url = value;
+    const result = runValidate(data);
+    assert.notEqual(result.status, 0, `${JSON.stringify(value)}: ${result.output}`);
+    assert.ok(result.output.includes(`/providers/${data.providers.indexOf(p)}/playground_url`), result.output);
+  }
+});
+
+test('playground_url requires non-empty docs_url on unverified rows', () => {
+  const data = structuredClone(DATA);
+  // Its API and summary sources share a domain, keeping empty-doc controls
+  // independent of the existing provider-summary ownership rule.
+  const p = data.providers.find((row) => row.slug === 'groq');
+  p.verified = false;
+  p.last_verified = null;
+  p.playground_url = 'https://example.com/playground';
+  const accepted = runValidate(data);
+  assert.equal(accepted.status, 0, accepted.output);
+
+  for (const docs of ['', '   ']) {
+    const invalid = structuredClone(data);
+    invalid.providers.find((row) => row.slug === p.slug).docs_url = docs;
+    const rejected = runValidate(invalid);
+    assert.notEqual(rejected.status, 0, rejected.output);
+    assert.ok(rejected.output.includes(`${p.slug}: playground_url requires a non-empty docs_url`), rejected.output);
+  }
+
+  const missing = structuredClone(data);
+  delete missing.providers.find((row) => row.slug === p.slug).docs_url;
+  const rejectedMissing = runValidate(missing);
+  assert.notEqual(rejectedMissing.status, 0, rejectedMissing.output);
+  assert.ok(rejectedMissing.output.includes(`/providers/${data.providers.indexOf(p)}/docs_url must have required property 'docs_url'`), rejectedMissing.output);
+
+  delete p.playground_url;
+  p.docs_url = '';
+  const noPlayground = runValidate(data);
+  assert.equal(noPlayground.status, 0, noPlayground.output);
+});
+
+test('the fixture harness leaves a valid fixture valid', () => {
+  const data = structuredClone(DATA);
+  const result = runValidate(data);
+  assert.equal(result.status, 0, result.output);
+});
+
+test('validate accepts conditional commercial use only with a non-empty condition', () => {
+  const valid = structuredClone(DATA);
+  const conditional = provider(valid);
+  conditional.commercial_ok = 'conditional';
+  conditional.commercial_ok_condition = 'Only models whose licences permit commercial use.';
+  const accepted = runValidate(valid);
+  assert.equal(accepted.status, 0, accepted.output);
+
+  const missing = structuredClone(valid);
+  delete provider(missing).commercial_ok_condition;
+  const rejectedMissing = runValidate(missing);
+  assert.notEqual(rejectedMissing.status, 0, rejectedMissing.output);
+  assert.match(rejectedMissing.output, /commercial_ok_condition/);
+
+  const misplaced = structuredClone(DATA);
+  provider(misplaced).commercial_ok_condition = 'This must not accompany true.';
+  const rejectedMisplaced = runValidate(misplaced);
+  assert.notEqual(rejectedMisplaced.status, 0, rejectedMisplaced.output);
+  assert.match(rejectedMisplaced.output, /commercial_ok_condition/);
+});
+
+test('validate rejects an OpenAI-compatible endpoint outside the API key host pin', () => {
+  const data = structuredClone(DATA);
+  const p = data.providers.find((row) => row.env_key && row.openai_base_url);
+  assert.ok(p, 'dataset needs a provider with a pinned API key and OpenAI-compatible endpoint');
+  const pinnedHost = new URL(p.openai_base_url).hostname;
+
+  const valid = runValidate(data);
+  assert.equal(valid.status, 0, valid.output);
+
+  p.openai_base_url = 'https://untrusted.example/v1';
+  const rejected = runValidate(data);
+  assert.equal(rejected.status, 1, rejected.output);
+  assert.deepEqual(rejected.output.trim().split(/\r?\n/).map((line) => line.trim()), [
+    '✗ validation failed (1 issue):',
+    `- ${p.slug}: ${p.env_key} may only be sent to ${pinnedHost}, not untrusted.example`,
+  ]);
+});
+
+
+test('validate warns on notes URLs whose host is not covered by structured sources, but remains successful', () => {
+  const data = structuredClone(DATA);
+  const p = data.providers.find((row) => row.notes);
+  assert.ok(p, 'dataset needs a provider with notes');
+
+  p.notes = [
+    'See https://docs.example.test/guide for details.',
+    'See https://third-party.example/article for the comparison.',
+    'See https://sub.docs.example.test/extra for related material.',
+  ].join(' ');
+  p.docs_url = 'https://docs.example.test/reference';
+  p.models_url = null;
+  p.data_policy = null;
+  p.free_limits = null;
+  p.field_checks = null;
+
+  const accepted = runValidate(data);
+  assert.equal(accepted.status, 0, accepted.output);
+  assert.match(accepted.output, /notes source-host warnings/);
+  assert.match(accepted.output, /third-party\.example/);
+  assert.doesNotMatch(accepted.output, /sub\.docs\.example\.test/);
+  assert.match(accepted.output, /valid —/);
+});
+
+
+
+
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
