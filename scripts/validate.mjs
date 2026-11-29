@@ -448,7 +448,7 @@ if (!FIXTURE_MODE) {
 // non-blocking: it never enters `errors` or changes the validator exit status.
 function notesSourceHostWarnings(providers) {
   const warnings = [];
-  const urlPattern = /https?:\\/\\/[^\\s)\\]}>,"']+/gi;
+  const urlPattern = /https?:\/\/[^\s)\]}> ,"']+/gi;
   const sourceUrlFields = ['docs_url', 'models_url'];
   const addSource = (set, value) => {
     if (typeof value !== 'string') return;
