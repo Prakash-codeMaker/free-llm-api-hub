@@ -374,29 +374,7 @@ test('validate warns on notes URLs whose host is not covered by structured sourc
 });
 
 
-test('validate warns on notes URLs whose hosts are not covered by structured sources, without failing', () => {
-  const data = structuredClone(DATA);
-  const p = data.providers.find((row) => row.notes);
-  assert.ok(p, 'dataset needs a provider with notes');
 
-  p.notes = [
-    'https://docs.example.test/guide',
-    'https://third-party.example/article',
-    'https://sub.docs.example.test/extra',
-  ].join(' ');
-  p.docs_url = 'https://docs.example.test/reference';
-  p.models_url = null;
-  p.data_policy = null;
-  p.free_limits = null;
-  p.field_checks = null;
-
-  const result = runValidate(data);
-  assert.equal(result.status, 0, result.output);
-  assert.match(result.output, /notes source-host warnings/);
-  assert.match(result.output, /third-party\.example/);
-  assert.doesNotMatch(result.output, /sub\.docs\.example\.test/);
-  assert.match(result.output, /✓ valid —/);
-});
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
