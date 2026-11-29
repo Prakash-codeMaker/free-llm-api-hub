@@ -496,6 +496,19 @@ function notesSourceHostWarnings(providers) {
   return warnings.sort((a, b) => a.slug.localeCompare(b.slug) || a.url.localeCompare(b.url));
 }
 
+
+
+if (notesWarnings.length) {
+  const providersWithWarnings = new Set(notesWarnings.map((warning) => warning.slug)).size;
+  console.warn(`⚠ notes source-host warnings (${providersWithWarnings} provider${providersWithWarnings === 1 ? '' : 's'}):`);
+  for (const warning of notesWarnings) {
+    const hosts = warning.sources.length ? warning.sources.join(', ') : '(none)';
+    console.warn(`  - ${warning.slug}: ${warning.url} (host ${warning.host}; structured source hosts: ${hosts})`);
+  }
+}
+
+
+
 const notesWarnings = notesSourceHostWarnings(data.providers ?? []);
 
 if (notesWarnings.length) {
@@ -506,6 +519,15 @@ if (notesWarnings.length) {
     console.warn(`  - ${warning.slug}: ${warning.url} (host ${warning.host}; structured source hosts: ${hosts})`);
   }
 }
+
+if (errors.length) {
+  console.error(`✗ validation failed (${errors.length} issue${errors.length > 1 ? 's' : ''}):`);
+  for (const e of errors) console.error('  - ' + e);
+  process.exit(1);
+}
+
+console.log(`✓ valid — ${data.providers.length} providers (dataset v${data.version}) + ${programCount} credit programs.`);const notesWarnings = notesSourceHostWarnings(data.providers ?? []);
+
 
 
 
