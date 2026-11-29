@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeTmpDir } from './lib/tmp.mjs';
+import { notesSourceHostWarnings } from './lib/notes-source-hosts.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DATA = JSON.parse(readFileSync(join(ROOT, 'data/providers.json'), 'utf8'));
@@ -377,8 +378,6 @@ test('validate warns on notes URLs whose host is not covered by structured sourc
 
 
 
-import { notesSourceHostWarnings } from './lib/notes-source-hosts.mjs';
-
 
 
 function escapeRegExp(text) {
@@ -499,6 +498,29 @@ test('validate warns on notes URLs whose host is not covered by structured sourc
 
 
 
+
+
+test('notes source host warnings accept matching provider subdomains and flag third-party hosts', () => {
+  const data = structuredClone(DATA);
+  const provider = data.providers.find((row) => row.notes);
+  assert.ok(provider, 'dataset needs a provider with notes');
+  provider.notes = [
+    'https://docs.example.test/guide',
+    'https://third-party.example/article',
+    'https://sub.docs.example.test/extra',
+  ].join(' ');
+  provider.docs_url = 'https://docs.example.test/reference';
+  provider.models_url = null;
+  provider.data_policy = null;
+  provider.free_limits = null;
+  provider.field_checks = null;
+
+  const warnings = notesSourceHostWarnings(data.providers);
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0].slug, provider.slug);
+  assert.equal(warnings[0].host, 'third-party.example');
+  assert.equal(warnings[0].url, 'https://third-party.example/article');
+});
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
