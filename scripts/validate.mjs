@@ -513,13 +513,5 @@ if (errors.length) {
 }
 
 
-if (notesWarnings.length) {
-  const providerCount = new Set(notesWarnings.map((warning) => warning.slug)).size;
-  console.warn(`⚠ notes source-host warnings (${providerCount} provider${providerCount === 1 ? '' : 's'}):`);
-  for (const warning of notesWarnings) {
-    const knownHosts = warning.sourceHosts.length ? warning.sourceHosts.join(', ') : '(none)';
-    console.warn(`  - ${warning.slug}: ${warning.url} (host ${warning.host} is not covered by structured source hosts: ${knownHosts})`);
-  }
-}
 
 console.log(`✓ valid — ${data.providers.length} providers (dataset v${data.version}) + ${programCount} credit programs.`);
