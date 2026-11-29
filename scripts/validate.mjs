@@ -443,50 +443,53 @@ if (!FIXTURE_MODE) {
   try { publishableClientConfigs({ version: data.version, generated: data.generated, providers }); } catch (e) { errors.push(e.message); }
 }
 
-// Advisory: notes may cite useful context, but every cited URL should also be
-// represented by a structured provider source field. This warning is deliberately
-// non-blocking: it never enters `errors` or changes the validator exit status.
+
+// Return provider/URL pairs that cite notes URLs not covered by structured sources.
 function notesSourceHostWarnings(providers) {
   const warnings = [];
   const urlPattern = /https?:\/\/[^\s)\]}>,"']+/gi;
-  const addSource = (set, value) => {
+  const addSource = (hosts, value) => {
     if (typeof value !== 'string') return;
     try {
       const url = new URL(value);
-      if (url.protocol === 'http:' || url.protocol === 'https:') set.add(url.hostname.toLowerCase());
+      if (url.protocol === 'http:' || url.protocol === 'https:') hosts.add(url.hostname.toLowerCase());
     } catch {
-      // Existing validation reports malformed structured URLs; this advisory
-      // check only compares parseable hosts.
+      // Existing validator rules handle invalid structured URLs.
     }
   };
-  const hostIsCovered = (host, sourceHosts) => [...sourceHosts].some(
-    (sourceHost) => host === sourceHost || host.endsWith('.' + sourceHost),
+  const isCovered = (host, sources) => [...sources].some(
+    (source) => host === source || host.endsWith('.' + source),
   );
 
   for (const provider of providers ?? []) {
     if (typeof provider.notes !== 'string' || !provider.notes) continue;
-    const sourceHosts = new Set();
-    for (const field of ['docs_url', 'models_url']) addSource(sourceHosts, provider[field]);
-    addSource(sourceHosts, provider.data_policy?.source);
-    addSource(sourceHosts, provider.free_limits?.source);
-    for (const check of Object.values(provider.field_checks ?? {})) {
-      for (const source of check?.sources ?? []) addSource(sourceHosts, source);
+    const sources = new Set();
+    for (const field of ['docs_url', 'models_url']) addSource(sources, provider[field]);
+    addSource(sources, provider.data_policy?.source);
+    addSource(sources, provider.free_limits?.source);
+    for (const fieldCheck of Object.values(provider.field_checks ?? {})) {
+      for (const source of fieldCheck?.sources ?? []) addSource(sources, source);
     }
 
-    const uniqueUrls = new Set();
+    const seen = new Set();
     for (const match of provider.notes.matchAll(urlPattern)) {
-      const rawUrl = match[0].replace(/[.,;:!?]+$/, '');
+      const raw = match[0].replace(/[.,;:!?]+$/, '');
       try {
-        const url = new URL(rawUrl);
+        const url = new URL(raw);
         if (!['http:', 'https:'].includes(url.protocol)) continue;
-        const host = url.hostname.toLowerCase();
         const normalized = url.toString();
-        if (!hostIsCovered(host, sourceHosts) && !uniqueUrls.has(normalized)) {
-          uniqueUrls.add(normalized);
-          warnings.push({ slug: provider.slug || provider.name || '(unknown)', url: normalized, host, sourceHosts: [...sourceHosts].sort() });
+        const host = url.hostname.toLowerCase();
+        if (!isCovered(host, sources) && !seen.has(normalized)) {
+          seen.add(normalized);
+          warnings.push({
+            slug: provider.slug || provider.name || '(unknown)',
+            url: normalized,
+            host,
+            sources: [...sources].sort(),
+          });
         }
       } catch {
-        // Malformed prose URLs are outside this advisory check.
+        // Ignore malformed prose URLs in this advisory check.
       }
     }
   }
@@ -496,13 +499,15 @@ function notesSourceHostWarnings(providers) {
 const notesWarnings = notesSourceHostWarnings(data.providers ?? []);
 
 if (notesWarnings.length) {
-  const providerCount = new Set(notesWarnings.map((warning) => warning.slug)).size;
-  console.warn(`⚠ notes source-host warnings (${providerCount} provider${providerCount === 1 ? '' : 's'}):`);
+  const providersWithWarnings = new Set(notesWarnings.map((warning) => warning.slug)).size;
+  console.warn(`⚠ notes source-host warnings (${providersWithWarnings} provider${providersWithWarnings === 1 ? '' : 's'}):`);
   for (const warning of notesWarnings) {
-    const knownHosts = warning.sourceHosts.length ? warning.sourceHosts.join(', ') : '(none)';
-    console.warn(`  - ${warning.slug}: ${warning.url} (host ${warning.host} is not covered by structured source hosts: ${knownHosts})`);
+    const hosts = warning.sources.length ? warning.sources.join(', ') : '(none)';
+    console.warn(`  - ${warning.slug}: ${warning.url} (host ${warning.host}; structured source hosts: ${hosts})`);
   }
 }
+
+
 
 if (errors.length) {
   console.error(`✗ validation failed (${errors.length} issue${errors.length > 1 ? 's' : ''}):`);
